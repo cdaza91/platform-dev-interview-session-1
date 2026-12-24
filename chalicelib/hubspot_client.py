@@ -1,32 +1,58 @@
-class HubspotError(Exception):
-    def __init__(self, message, status_code=None):
-        super().__init__(message)
-        self.status_code = status_code
+import logging
+import os
+
+import requests
+
+logger = logging.getLogger(__name__)
+
+HUBSPOT_BASE_URL = "https://api.hubapi.com"
 
 
-class FakeHubspotClient:
-    """In-memory HubSpot stand-in. Tests can force the next call to fail."""
+class HubspotClient:
+    def __init__(self, access_token=None, session=None):
+        self.access_token = access_token or os.environ["HUBSPOT_ACCESS_TOKEN"]
+        self.session = session or requests.Session()
 
-    def __init__(self):
-        self.deals = {}
-        self.notes = []
-        self.fail_with = None
+    def _headers(self):
+        return {
+            "Authorization": f"Bearer {self.access_token}",
+            "Content-Type": "application/json",
+        }
 
     def update_deal(self, deal_id, properties):
-        self._maybe_fail()
-        current = self.deals.setdefault(deal_id, {})
-        current.update(properties)
-        return {"id": deal_id, "properties": dict(current)}
+        url = f"{HUBSPOT_BASE_URL}/crm/v3/objects/deals/{deal_id}"
+        headers = self._headers()
+        # Log the outbound call so we can debug HubSpot failures in CloudWatch.
+        logger.info(
+            "Updating HubSpot deal %s headers=%s properties=%s",
+            deal_id,
+            headers,
+            properties,
+        )
+        response = self.session.patch(
+            url, json={"properties": properties}, headers=headers, timeout=10
+        )
+        response.raise_for_status()
+        return response.json()
 
     def create_deal_note(self, deal_id, body):
-        self._maybe_fail()
-        note = {"id": f"note-{len(self.notes) + 1}", "deal_id": deal_id, "body": body}
-        self.notes.append(note)
-        return note
-
-    def _maybe_fail(self):
-        if self.fail_with is None:
-            return
-        error = self.fail_with
-        self.fail_with = None
-        raise error
+        url = f"{HUBSPOT_BASE_URL}/crm/v3/objects/notes"
+        payload = {
+            "properties": {"hs_note_body": body, "hs_timestamp": "0"},
+            "associations": [
+                {
+                    "to": {"id": deal_id},
+                    "types": [
+                        {
+                            "associationCategory": "HUBSPOT_DEFINED",
+                            "associationTypeId": 214,
+                        }
+                    ],
+                }
+            ],
+        }
+        response = self.session.post(
+            url, json=payload, headers=self._headers(), timeout=10
+        )
+        response.raise_for_status()
+        return response.json()

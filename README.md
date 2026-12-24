@@ -1,6 +1,6 @@
 # Cashflow HubSpot sync
 
-Consumes cashflow analysis notifications and updates the matching HubSpot deal.
+Chalice SQS consumer that updates HubSpot deals when cashflow analysis finishes.
 
 ## Local setup
 
@@ -11,15 +11,14 @@ pip install -r requirements.txt
 python -m pytest tests -v
 ```
 
-The local runner uses an in-memory queue and a fake HubSpot client. AWS credentials and a HubSpot token are not required.
+Set `HUBSPOT_ACCESS_TOKEN` and `QUEUE_CASHFLOW_NAME` for a deployed stage. Local tests mock HubSpot.
 
 ## Layout
 
 | Path | Role |
 | --- | --- |
-| `app.py` | SQS-style entrypoint |
-| `chalicelib/consumer.py` | Parses a message and updates HubSpot |
-| `chalicelib/hubspot_client.py` | Fake HubSpot client used by tests |
-| `chalicelib/queue.py` | In-memory queue and dead-letter queue |
-| `events/sample_message.json` | Example payload |
+| `app.py` | Chalice SQS handler |
+| `chalicelib/cashflow_sync.py` | Parses a message, retries HubSpot, writes a deal note |
+| `chalicelib/hubspot_client.py` | HubSpot CRM client |
+| `events/sample_batch.json` | Example SQS batch |
 | `tests/` | Unit tests |

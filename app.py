@@ -1,18 +1,20 @@
-import logging
+import os
 
-from chalicelib.consumer import CashflowConsumer
+from chalice import Chalice
 
-logger = logging.getLogger(__name__)
+from chalicelib.cashflow_sync import CashflowHubspotSync
+
+app = Chalice(app_name="cashflow-hubspot-sync")
+app.debug = True
+
+sync = CashflowHubspotSync()
 
 
-def handle_sqs_event(event, consumer: CashflowConsumer):
-    """Process an SQS-style event."""
-    records = event.get("Records", [])
-    for record in records:
-        try:
-            consumer.process_record(record)
-        except Exception as exc:
-            logger.error(
-                "Failed to process message %s: %s", record.get("messageId"), exc
-            )
-    return {"ok": True, "processed": len(records)}
+@app.on_sqs_message(
+    queue=os.environ.get("QUEUE_CASHFLOW_NAME", "cashflow-analysis-complete"),
+    batch_size=10,
+)
+def handle_cashflow_complete(event):
+    # Walk the batch and sync each cashflow result onto the HubSpot deal.
+    for record in event:
+        sync.process_record(record.to_dict())
