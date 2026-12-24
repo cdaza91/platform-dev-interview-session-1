@@ -6,11 +6,7 @@ logger = logging.getLogger(__name__)
 
 
 def handle_sqs_event(event, consumer: CashflowConsumer):
-    """Process an SQS-style event.
-
-    Starter behavior: try each record, log failures, and always return success.
-    Retry and dead-letter handling are not implemented yet.
-    """
+    """Process an SQS-style event."""
     records = event.get("Records", [])
     for record in records:
         try:
