@@ -24,6 +24,12 @@ class FakeHubspotClient:
         self.notes.append(note)
         return note
 
+    def has_deal_note(self, deal_id, body):
+        self._maybe_fail()
+        return any(
+            note["deal_id"] == deal_id and note["body"] == body for note in self.notes
+        )
+
     def _maybe_fail(self):
         if self.fail_with is None:
             return
